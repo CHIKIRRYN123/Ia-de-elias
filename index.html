@@ -21,6 +21,7 @@ button{padding:10px 14px;font:inherit;background:var(--acc);color:var(--bg);bord
 <p>Asistente de química, matemáticas, física y biología.</p>
 <p><label>Clave de API de Gemini (opcional, activa el razonamiento)<br><input id="clave" type="password" autocomplete="off" style="width:100%;box-sizing:border-box"></label></p>
 <div id="ej"></div>
+<details><summary>Ver todos los temas</summary><div id="lista"></div></details>
 <div id="chat" aria-live="polite"></div>
 <form id="f"><input id="q" placeholder="Escribe tu pregunta" autocomplete="off"><button>Enviar</button></form>
 <script>
@@ -82,6 +83,35 @@ const temas=[
 const vacias=new Set("que es el la los las un una de del y en como me explica son cual para sirve ley".split(" "));
 const tokens=t=>(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").match(/[a-z]+/g)||[]).filter(w=>!vacias.has(w)).map(w=>w.length>3?w.replace(/s$/,""):w);
 
+const detalles=[
+['que es un atomo','El número de protones define el elemento; los electrones participan en los enlaces.\n\nEjemplo: El carbono tiene 6 protones.'],
+['que es el ph','La escala es logarítmica: cada unidad cambia 10 veces la concentración de H+.\n\nEjemplo: pH 3 es 10 veces más ácido que pH 4.'],
+['enlace ionico','Suele formarse entre un metal y un no metal.\n\nEjemplo: Na cede un electrón al Cl.'],
+['enlace covalente','Puede ser simple, doble o triple.\n\nEjemplo: O2 tiene un enlace doble.'],
+['mol avogadro','Sirve para pasar de gramos a partículas: n = masa / masa molar.\n\nEjemplo: 36 g de agua son unos 2 mol.'],
+['oxidacion reduccion','El que se oxida es el agente reductor.\n\nEjemplo: En Zn + Cu²⁺ → Zn²⁺ + Cu, el zinc se oxida.'],
+['conservacion masa','Cada elemento debe tener igual número de átomos en ambos lados.\n\nEjemplo: 2H2 + O2 → 2H2O.'],
+['ecuacion cuadratica','El discriminante b² − 4ac indica qué tipo de raíces hay.\n\nEjemplo: x² − 5x + 6 = 0 da x = 2 y x = 3.'],
+['derivada calculo','Representa la pendiente de la recta tangente.\n\nEjemplo: La derivada de x³ es 3x².'],
+['integral antiderivada','Definida entre dos límites, da el área con signo bajo la curva.\n\nEjemplo: ∫2x dx = x² + C.'],
+['teorema de pitagoras','Solo vale para triángulos rectángulos.\n\nEjemplo: Catetos 3 y 4: hipotenusa 5.'],
+['porcentaje','El porcentaje es una fracción sobre 100.\n\nEjemplo: El 15 % de 200 es 30.'],
+['probabilidad azar','Siempre está entre 0 y 1.\n\nEjemplo: Sacar un 6 con un dado justo: 1/6.'],
+['leyes de newton','Explican cómo las fuerzas cambian el movimiento.\n\nEjemplo: Una masa de 2 kg a 3 m/s² requiere 6 N.'],
+['ley ohm','A igual voltaje, más resistencia significa menos corriente.\n\nEjemplo: 12 V en 4 Ω dan 3 A.'],
+['energia cinetica','Si la rapidez se duplica, la energía se cuadruplica.\n\nEjemplo: 2 kg a 3 m/s tienen 9 J.'],
+['densidad','Un objeto flota si es menos denso que el fluido.\n\nEjemplo: 200 g en 100 cm³ son 2 g/cm³.'],
+['presion','La misma fuerza en menos área produce más presión.\n\nEjemplo: 100 N sobre 2 m² son 50 Pa.'],
+['onda frecuencia','La frecuencia se mide en hertz.\n\nEjemplo: 2 Hz y 3 m de longitud dan 6 m/s.'],
+['que es una celula','Todas las células tienen membrana, material genético y ribosomas.\n\nEjemplo: Una bacteria es procariota; una neurona, eucariota.'],
+['fotosintesis','Ocurre en los cloroplastos: la fase luminosa produce ATP y el ciclo de Calvin fija CO2.\n\nEjemplo: Las hojas liberan oxígeno.'],
+['que es el adn','Tiene forma de doble hélice; A se une con T y C con G.\n\nEjemplo: La cadena ATGC se complementa con TACG.'],
+['mitosis','Fases: profase, metafase, anafase y telófase.\n\nEjemplo: Sirve para crecer y reparar heridas.'],
+['meiosis','Tiene dos divisiones y genera variabilidad genética.\n\nEjemplo: Produce espermatozoides y óvulos.'],
+['mendel dominante','El cuadro de Punnett muestra las combinaciones posibles.\n\nEjemplo: Aa × Aa da 3/4 con rasgo dominante.']
+];
+detalles.forEach(([k,d])=>{const t=temas.find(x=>x[1].startsWith(k));if(t)t[2]+="\n\n"+d});
+
 // 2. Modelo: clasificador Naive Bayes entrenado en el navegador
 const modelo=temas.map(([m,f,r])=>{const c={};const t=tokens(f);t.forEach(w=>c[w]=(c[w]||0)+1);return{m,r,c,n:t.length}});
 const vocab=new Set(modelo.flatMap(x=>Object.keys(x.c)));
@@ -96,7 +126,17 @@ function clasificar(texto){
 
 // 3. Herramientas de cálculo
 const masas={H:1.008,He:4.003,Li:6.94,C:12.011,N:14.007,O:15.999,F:18.998,Na:22.99,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,K:39.098,Ca:40.078,Fe:55.845,Cu:63.546,Zn:65.38,Ag:107.87,Au:196.97};
+function charla(q){
+  const t=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z\s]/g,"").trim();
+  if(/^(hola|buenas|buenos dias|buenas tardes|buenas noches|hey|que tal|que onda)( cienciabot)?( como estas)?$/.test(t))return"¡Hola! Soy CienciaBot. ¿Qué quieres aprender hoy?";
+  if(/^(como estas|como te va)$/.test(t))return"Listo para ayudarte con ciencias. ¿Y tú cómo estás?";
+  if(/^(gracias|muchas gracias)$/.test(t))return"¡De nada! Pregúntame cuando quieras.";
+  if(/^(adios|bye|hasta luego|nos vemos)$/.test(t))return"¡Hasta luego! Éxito en tu proyecto.";
+  if(/^(quien eres|como te llamas|que puedes hacer)$/.test(t))return"Soy CienciaBot, un asistente de química, matemáticas, física y biología. También resuelvo operaciones, masas molares y ecuaciones cuadráticas.";
+  return null;
+}
 function responder(q){
+  const c=charla(q);if(c)return c;
   let m=q.match(/^\s*masa(?: molar)?(?: de)?\s+([A-Za-z0-9]+)\s*$/i);
   if(m){
     const partes=[...m[1].matchAll(/([A-Z][a-z]?)(\d*)/g)];
@@ -115,7 +155,7 @@ function responder(q){
     catch{return"Revisa la operación; hay un error de escritura."}
   }
   const r=clasificar(q);
-  if(!r)return"Todavía no sé eso. Prueba con uno de los ejemplos.";
+  if(!r)return"Sin clave de Gemini solo puedo saludar y responder mis temas de ciencias. Agrega una clave para preguntar sobre otras cosas.";
   return`${r.r}\n\nMateria detectada: ${r.m} `;
 }
 
@@ -125,11 +165,13 @@ function mensaje(t,c=""){const d=document.createElement("div");d.className="m "+
 const historial=[];
 async function razonar(t){
   const contents=[...historial,{role:"user",parts:[{text:t}]}];
-  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
-    method:"POST",
+  const pedir=m=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
+    method:"POST",signal:AbortSignal.timeout(45000),
     headers:{"Content-Type":"application/json","x-goog-api-key":clave.value.trim()},
-    body:JSON.stringify({systemInstruction:{parts:[{text:"Eres CienciaBot, tutor de química, matemáticas, física y biología. Responde en español, explica paso a paso, en texto plano sin Markdown ni LaTeX. Si no estás seguro, dilo."}]},contents})
+    body:JSON.stringify({systemInstruction:{parts:[{text:"Eres CienciaBot, un asistente amable especializado en química, matemáticas, física y biología. También respondes saludos y preguntas de otros temas de forma breve y natural, sin forzar la estructura de clase. Responde en español con información precisa, en texto plano sin Markdown ni LaTeX. Para temas de ciencias usa: definición sencilla, explicación, fórmula si aplica, ejemplo resuelto y una pregunta corta para practicar. En problemas muestra datos, fórmula, sustitución, unidades y resultado, y revisa las cuentas. Si faltan datos, pídelos. Si no estás seguro, dilo."}]},contents})
   });
+  let res=await pedir("gemini-3.8-flash");
+  if(res.status===429||res.status===503)res=await pedir("gemini-3.5-flash-lite");
   if(!res.ok)throw new Error(res.status);
   const data=await res.json();
   const r=data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||"").join("");
@@ -147,6 +189,13 @@ async function preguntar(t){
 }
 f.onsubmit=ev=>{ev.preventDefault();const t=q.value.trim();if(t){preguntar(t);q.value=""}};
 ["¿Qué es la fotosíntesis?","masa molar H2O","calcula (8+4)*3^2","Leyes de Newton","cuadratica 1 -5 6","ley de Ohm","mitosis"].forEach(t=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>preguntar(t);ej.append(b)});
+// Lista de temas por materia
+["Química","Matemáticas","Física","Biología"].forEach(m=>{
+  const h=document.createElement("h3");h.textContent=m;lista.append(h);
+  temas.filter(x=>x[0]===m).forEach(x=>{const b=document.createElement("button");b.type="button";b.style.margin="0 6px 6px 0";
+    b.textContent=x[1].replace(/^que es (un |una |el |la )?/,"").split(" ").slice(0,2).join(" ");
+    b.onclick=()=>preguntar("¿Qué es "+b.textContent+"?");lista.append(b)})
+});
 </script>
 </body>
 </html>
