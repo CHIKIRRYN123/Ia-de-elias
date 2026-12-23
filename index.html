@@ -166,12 +166,12 @@ const historial=[];
 async function razonar(t){
   const contents=[...historial,{role:"user",parts:[{text:t}]}];
   const pedir=m=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
-    method:"POST",signal:AbortSignal.timeout(45000),
+    method:"POST",signal:AbortSignal.timeout(25000),
     headers:{"Content-Type":"application/json","x-goog-api-key":clave.value.trim()},
     body:JSON.stringify({systemInstruction:{parts:[{text:"Eres CienciaBot, un asistente amable especializado en química, matemáticas, física y biología. También respondes saludos y preguntas de otros temas de forma breve y natural, sin forzar la estructura de clase. Responde en español con información precisa, en texto plano sin Markdown ni LaTeX. Para temas de ciencias usa: definición sencilla, explicación, fórmula si aplica, ejemplo resuelto y una pregunta corta para practicar. En problemas muestra datos, fórmula, sustitución, unidades y resultado, y revisa las cuentas. Si faltan datos, pídelos. Si no estás seguro, dilo."}]},contents})
   });
-  let res=await pedir("gemini-3.8-flash");
-  if(res.status===429||res.status===503)res=await pedir("gemini-3.5-flash-lite");
+  let res=await pedir("gemini-3.5-flash-lite");
+  if(res.status===429||res.status===503)res=await pedir("gemini-3.8-flash");
   if(!res.ok)throw new Error(res.status);
   const data=await res.json();
   const r=data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||"").join("");
@@ -182,7 +182,7 @@ async function razonar(t){
 async function preguntar(t){
   mensaje(t,"u");
   if(!clave.value.trim()){mensaje(responder(t));return}
-  mensaje("Pensando...");
+  mensaje("Pensando... (versión rápida)");
   const caja=chat.lastChild;
   try{caja.textContent=await razonar(t)}
   catch(e){caja.textContent=`No pude usar Gemini (error ${e.message}). Respuesta local:\n\n${responder(t)}`}
