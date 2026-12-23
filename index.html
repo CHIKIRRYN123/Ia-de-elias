@@ -19,7 +19,6 @@ button{padding:10px 14px;font:inherit;background:var(--acc);color:var(--bg);bord
 <body>
 <h1>CienciaBot</h1>
 <p>Asistente de química, matemáticas, física y biología.</p>
-<p><label>Clave de API de Gemini (opcional, activa el razonamiento)<br><input id="clave" type="password" autocomplete="off" style="width:100%;box-sizing:border-box"></label></p>
 <div id="ej"></div>
 <details><summary>Ver todos los temas</summary><div id="lista"></div></details>
 <div id="chat" aria-live="polite"></div>
@@ -155,7 +154,7 @@ function responder(q){
     catch{return"Revisa la operación; hay un error de escritura."}
   }
   const r=clasificar(q);
-  if(!r)return"Sin clave de Gemini solo puedo saludar y responder mis temas de ciencias. Agrega una clave para preguntar sobre otras cosas.";
+  if(!r)return"Sin clave de Gemini solo puedo saludar y responder mis temas de ciencias.";
   return`${r.r}\n\nMateria detectada: ${r.m} `;
 }
 
@@ -165,13 +164,7 @@ function mensaje(t,c=""){const d=document.createElement("div");d.className="m "+
 const historial=[];
 async function razonar(t){
   const contents=[...historial,{role:"user",parts:[{text:t}]}];
-  const pedir=m=>fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{
-    method:"POST",signal:AbortSignal.timeout(25000),
-    headers:{"Content-Type":"application/json","x-goog-api-key":clave.value.trim()},
-    body:JSON.stringify({systemInstruction:{parts:[{text:"Eres CienciaBot, un asistente amable especializado en química, matemáticas, física y biología. También respondes saludos y preguntas de otros temas de forma breve y natural, sin forzar la estructura de clase. Responde en español con información precisa, en texto plano sin Markdown ni LaTeX. Para temas de ciencias usa: definición sencilla, explicación, fórmula si aplica, ejemplo resuelto y una pregunta corta para practicar. En problemas muestra datos, fórmula, sustitución, unidades y resultado, y revisa las cuentas. Si faltan datos, pídelos. Si no estás seguro, dilo."}]},contents})
-  });
-  let res=await pedir("gemini-3.5-flash-lite");
-  if(res.status===429||res.status===503)res=await pedir("gemini-3.8-flash");
+  const res=await fetch("/api",{method:"POST",signal:AbortSignal.timeout(55000),headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:contents.slice(-9)})});
   if(!res.ok)throw new Error(res.status);
   const data=await res.json();
   const r=data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||"").join("");
@@ -181,8 +174,9 @@ async function razonar(t){
 }
 async function preguntar(t){
   mensaje(t,"u");
-  if(!clave.value.trim()){mensaje(responder(t));return}
-  mensaje("Pensando... (versión rápida)");
+  const local=responder(t);
+  if(!local.startsWith("Sin clave")&&!local.includes("Materia detectada")){mensaje(local);return}
+  mensaje("Pensando...");
   const caja=chat.lastChild;
   try{caja.textContent=await razonar(t)}
   catch(e){caja.textContent=`No pude usar Gemini (error ${e.message}). Respuesta local:\n\n${responder(t)}`}
