@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CienciaBot</title>
+<style>
+:root{--bg:#eef4f6;--card:#fff;--ink:#142b3a;--acc:#0b7285;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1c24;--card:#1a2d38;--ink:#e6f1f4;--acc:#3bc9db;color-scheme:dark}}
+body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+.m{padding:10px 14px;border-radius:12px;margin:8px 0;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere}
+.u{margin-left:40px;border:2px solid var(--acc)}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;padding:12px;font:inherit;background:var(--card);color:var(--ink);border:2px solid var(--acc);border-radius:10px}
+button{padding:10px 14px;font:inherit;background:var(--acc);color:var(--bg);border:0;border-radius:10px}
+#ej button{margin:0 6px 8px 0;font-size:14px}
+</style>
+</head>
+<body>
+<h1>CienciaBot</h1>
+<p>Asistente de química, matemáticas, física y biología.</p>
+<p><label>Clave de API de Gemini (opcional, activa el razonamiento)<br><input id="clave" type="password" autocomplete="off" style="width:100%;box-sizing:border-box"></label></p>
+<div id="ej"></div>
+<div id="chat" aria-live="polite"></div>
+<form id="f"><input id="q" placeholder="Escribe tu pregunta" autocomplete="off"><button>Enviar</button></form>
+<script>
+// 1. Datos de entrenamiento: [materia, frases de ejemplo, respuesta]
+const temas=[
+["Química",'tabla periodica elemento','La tabla periódica ordena los elementos por número atómico (protones), en 7 periodos y 18 grupos.'],
+["Química",'enlace ionico','Enlace iónico: se transfieren electrones y los iones de carga opuesta se atraen, como en NaCl.'],
+["Química",'enlace covalente','Enlace covalente: dos átomos comparten pares de electrones, como en H2O.'],
+["Química",'enlace metalico metal','Enlace metálico: cationes rodeados de electrones libres; por eso los metales conducen electricidad.'],
+["Química",'reaccion quimica reactivo producto','En una reacción química los reactivos se transforman en productos al romperse y formarse enlaces.'],
+["Química",'conservacion masa lavoisier balancear','Ley de conservación de la masa: en un sistema cerrado la masa no cambia; por eso se balancean las ecuaciones.'],
+["Química",'mol avogadro','Un mol contiene 6.022×10²³ partículas.'],
+["Química",'estado materia solido liquido gas plasma','Estados principales: sólido, líquido, gas y plasma.'],
+["Química",'mezcla solucion soluto solvente','Una disolución es una mezcla homogénea de soluto y solvente.'],
+["Química",'oxidacion reduccion redox','Oxidación es perder electrones; reducción es ganarlos. Ocurren juntas.'],
+["Matemáticas",'ecuacion cuadratica segundo grado formula general','x = (−b ± √(b² − 4ac)) / 2a. Escribe "cuadratica 1 -5 6" y la resuelvo.'],
+["Matemáticas",'derivada calculo','La derivada es la razón de cambio instantánea. Ejemplo: d(xⁿ)/dx = n·xⁿ⁻¹.'],
+["Matemáticas",'integral antiderivada','La integral acumula cantidades. Ejemplo: ∫xⁿ dx = xⁿ⁺¹/(n+1) + C, si n ≠ −1.'],
+["Matemáticas",'area triangulo','Área del triángulo: base × altura / 2.'],
+["Matemáticas",'volumen esfera cilindro','Esfera: V = 4πr³/3. Cilindro: V = πr²h.'],
+["Matemáticas",'porcentaje','Porcentaje: parte = total × porcentaje / 100.'],
+["Matemáticas",'seno coseno tangente trigonometria','sen = opuesto/hipotenusa, cos = adyacente/hipotenusa, tan = opuesto/adyacente.'],
+["Matemáticas",'promedio media mediana moda','Media: suma entre cantidad de datos. Mediana: valor central. Moda: el más repetido.'],
+["Matemáticas",'probabilidad azar','Con resultados igualmente posibles: probabilidad = casos favorables / casos totales.'],
+["Matemáticas",'numero primo','Un número primo es un entero mayor que 1 divisible solo entre 1 y él mismo.'],
+["Física",'ley ohm voltaje corriente resistencia','Ley de Ohm: V = I·R.'],
+["Física",'gravedad gravitacion peso caida libre','Cerca de la Tierra g ≈ 9.81 m/s². Peso: P = m·g.'],
+["Física",'aceleracion','Aceleración media: a = cambio de velocidad / tiempo.'],
+["Física",'trabajo potencia','Trabajo: W = F·d·cos θ. Potencia: P = W/t.'],
+["Física",'energia potencial altura','Energía potencial gravitatoria: Ep = m·g·h.'],
+["Física",'densidad','Densidad: ρ = masa / volumen. El agua tiene cerca de 1000 kg/m³.'],
+["Física",'presion','Presión: P = F/A, medida en pascales.'],
+["Física",'calor temperatura termodinamica','La temperatura se relaciona con la agitación de las partículas; el calor es energía que pasa del cuerpo caliente al frío.'],
+["Física",'onda frecuencia sonido','En una onda, v = λ·f. El sonido necesita un medio material.'],
+["Física",'luz optica refraccion','La luz viaja a unos 300 000 km/s en el vacío y se refracta al cambiar de medio.'],
+["Biología",'mitosis division celular','La mitosis produce dos células genéticamente iguales.'],
+["Biología",'meiosis gameto','La meiosis produce cuatro células con la mitad de cromosomas.'],
+["Biología",'mitocondria respiracion celular atp','En la respiración celular, las mitocondrias ayudan a obtener ATP a partir de nutrientes y oxígeno.'],
+["Biología",'proteina aminoacido','Las proteínas son cadenas de aminoácidos; muchas actúan como enzimas.'],
+["Biología",'arn transcripcion traduccion','El ADN se transcribe a ARN y el ARN mensajero se traduce en proteínas.'],
+["Biología",'evolucion seleccion natural darwin','Selección natural: las variantes heredables que ayudan a reproducirse se vuelven más comunes.'],
+["Biología",'ecosistema cadena alimenticia','Un ecosistema son los seres vivos y su ambiente; la energía fluye de productores a consumidores.'],
+["Biología",'virus bacteria','Las bacterias son células procariotas; los virus no son células y necesitan una para replicarse.'],
+["Biología",'sistema circulatorio corazon sangre','El corazón bombea sangre que transporta oxígeno y nutrientes.'],
+["Biología",'sistema nervioso neurona cerebro','Las neuronas transmiten señales eléctricas y químicas.'],
+["Biología",'mendel dominante recesivo','Un alelo dominante se expresa con una sola copia; uno recesivo suele necesitar dos.'],
+["Química","que es un atomo atomos proton neutron electron","Un átomo es la unidad básica de la materia: un núcleo (protones y neutrones) rodeado de electrones."],
+["Química","que es una molecula moleculas enlace atomos unidos","Una molécula es un grupo de átomos unidos por enlaces químicos, como H2O."],
+["Química","que es el ph acido base acidez","El pH mide la acidez. A 25 °C: menor que 7 es ácido, 7 neutro y mayor que 7 básico."],
+["Matemáticas","teorema de pitagoras triangulo rectangulo hipotenusa catetos","Pitágoras: a² + b² = c², donde c es la hipotenusa."],
+["Matemáticas","area del circulo radio pi","Área del círculo: A = π·r²."],
+["Física","leyes de newton fuerza inercia accion reaccion","Newton: 1) inercia; 2) F = m·a; 3) a toda acción corresponde una reacción."],
+["Física","que es la velocidad distancia tiempo rapidez","Velocidad media: v = desplazamiento / tiempo. La rapidez usa la distancia recorrida."],
+["Física","energia cinetica movimiento","Energía cinética: Ec = ½·m·v²."],
+["Biología","que es una celula celulas organelos","La célula es la unidad básica de la vida. Puede ser procariota (sin núcleo) o eucariota (con núcleo)."],
+["Biología","fotosintesis plantas clorofila luz","Fotosíntesis: 6CO2 + 6H2O + luz → C6H12O6 + 6O2."],
+["Biología","que es el adn genes genetica herencia","El ADN guarda la información genética; sus bases son A, T, C y G."]
+];
+const vacias=new Set("que es el la los las un una de del y en como me explica son cual para sirve ley".split(" "));
+const tokens=t=>(t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").match(/[a-z]+/g)||[]).filter(w=>!vacias.has(w)).map(w=>w.length>3?w.replace(/s$/,""):w);
+
+// 2. Modelo: clasificador Naive Bayes entrenado en el navegador
+const modelo=temas.map(([m,f,r])=>{const c={};const t=tokens(f);t.forEach(w=>c[w]=(c[w]||0)+1);return{m,r,c,n:t.length}});
+const vocab=new Set(modelo.flatMap(x=>Object.keys(x.c)));
+function clasificar(texto){
+  const t=tokens(texto).filter(w=>vocab.has(w));
+  if(!t.length)return null;
+  const p=modelo.map(x=>t.reduce((s,w)=>s+Math.log(((x.c[w]||0)+1)/(x.n+vocab.size)),0));
+  const max=Math.max(...p), i=p.indexOf(max);
+  const conf=1/p.reduce((s,v)=>s+Math.exp(v-max),0);
+  return{...modelo[i],conf};
+}
+
+// 3. Herramientas de cálculo
+const masas={H:1.008,He:4.003,Li:6.94,C:12.011,N:14.007,O:15.999,F:18.998,Na:22.99,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.45,K:39.098,Ca:40.078,Fe:55.845,Cu:63.546,Zn:65.38,Ag:107.87,Au:196.97};
+function responder(q){
+  let m=q.match(/^\s*masa(?: molar)?(?: de)?\s+([A-Za-z0-9]+)\s*$/i);
+  if(m){
+    const partes=[...m[1].matchAll(/([A-Z][a-z]?)(\d*)/g)];
+    if(partes.map(x=>x[0]).join("")!==m[1]||partes.some(x=>!masas[x[1]]))return"No reconozco la fórmula. Usa mayúsculas correctas y sin paréntesis, por ejemplo: masa molar H2SO4";
+    const total=partes.reduce((s,x)=>s+masas[x[1]]*(+x[2]||1),0);
+    return`Química: masa molar de ${m[1]} ≈ ${total.toFixed(2)} g/mol`;
+  }
+  const k=q.match(/^\s*cuadr[aá]tica\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s*$/i);
+  if(k){const[a,b,c]=k.slice(1).map(Number);if(!a)return"El primer número no puede ser 0.";
+    const d=b*b-4*a*c,n=x=>+x.toFixed(4);
+    if(d<0)return`Raíces complejas: ${n(-b/(2*a))} ± ${n(Math.sqrt(-d)/Math.abs(2*a))}i`;
+    return`x₁ = ${n((-b+Math.sqrt(d))/(2*a))}, x₂ = ${n((-b-Math.sqrt(d))/(2*a))}`}
+  const e=q.replace(/^\s*(calcula|cuanto es|cuánto es)\s*/i,"").replace(/[¿?=]/g,"").replace(/\^/g,"**");
+  if(/^[\d\s.+\-*/()]+$/.test(e)&&/\d/.test(e)){
+    try{const r=Function("return ("+e+")")();return Number.isFinite(r)?"Matemáticas: "+(+r.toFixed(8)):"Esa operación no tiene un resultado finito."}
+    catch{return"Revisa la operación; hay un error de escritura."}
+  }
+  const r=clasificar(q);
+  if(!r)return"Todavía no sé eso. Prueba con uno de los ejemplos.";
+  return`${r.r}\n\nMateria detectada: ${r.m} `;
+}
+
+// 4. Interfaz
+function mensaje(t,c=""){const d=document.createElement("div");d.className="m "+c;d.textContent=t;chat.append(d);d.scrollIntoView({block:"nearest"})}
+// 5. Razonamiento con un modelo de lenguaje (Gemini)
+const historial=[];
+async function razonar(t){
+  const contents=[...historial,{role:"user",parts:[{text:t}]}];
+  const res=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","x-goog-api-key":clave.value.trim()},
+    body:JSON.stringify({systemInstruction:{parts:[{text:"Eres CienciaBot, tutor de química, matemáticas, física y biología. Responde en español, explica paso a paso, en texto plano sin Markdown ni LaTeX. Si no estás seguro, dilo."}]},contents})
+  });
+  if(!res.ok)throw new Error(res.status);
+  const data=await res.json();
+  const r=data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text||"").join("");
+  if(!r)throw new Error("sin respuesta");
+  historial.push(contents.at(-1),{role:"model",parts:[{text:r}]});
+  return r;
+}
+async function preguntar(t){
+  mensaje(t,"u");
+  if(!clave.value.trim()){mensaje(responder(t));return}
+  mensaje("Pensando...");
+  const caja=chat.lastChild;
+  try{caja.textContent=await razonar(t)}
+  catch(e){caja.textContent=`No pude usar Gemini (error ${e.message}). Respuesta local:\n\n${responder(t)}`}
+}
+f.onsubmit=ev=>{ev.preventDefault();const t=q.value.trim();if(t){preguntar(t);q.value=""}};
+["¿Qué es la fotosíntesis?","masa molar H2O","calcula (8+4)*3^2","Leyes de Newton","cuadratica 1 -5 6","ley de Ohm","mitosis"].forEach(t=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>preguntar(t);ej.append(b)});
+</script>
+</body>
+</html>
